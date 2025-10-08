@@ -2,16 +2,19 @@ use std::{ fs, env, io::Write };
 use std::path::PathBuf;
 use std::collections::HashMap;
 
+use crate::Config;
+
 use super::colors::*;
 
-type CommandHandler = fn(&[&str]) -> Result<(), String>;
+type CommandHandler = fn(&CommandRegistry, &[&str]) -> Result<(), String>;
 
 pub struct CommandRegistry {
+    config: Config,
     commands: HashMap<&'static str, CommandHandler>
 }
 
 impl CommandRegistry {
-    pub fn new() -> Self {
+    pub fn new(config: Config) -> Self {
         let mut commands = HashMap::new();
         commands.insert("exit", Self::exit as CommandHandler);
         commands.insert("pwd", Self::print_current_directory);
@@ -21,7 +24,10 @@ impl CommandRegistry {
         commands.insert("echo", Self::echo);
         // commands.insert("version", Self::current_version);
 
-        Self { commands }
+        Self {
+            config, 
+            commands 
+        }
     }
 
     pub fn execute(&self, input: &str) -> Result<(), String> {
@@ -34,7 +40,7 @@ impl CommandRegistry {
         let args = &parts[1..];
     
         if let Some(handler) = self.commands.get(command) {
-            handler(args)?;
+            handler(self, args)?;
         } else {
             self.execute_external_command(command, args)?;
         };
@@ -42,7 +48,7 @@ impl CommandRegistry {
         Ok(())
     }
 
-    fn echo(args: &[&str]) -> Result<(), String> {
+    fn echo(&self, args: &[&str]) -> Result<(), String> {
         for elem in args {
             print!("{} ", elem);
         }
@@ -50,18 +56,18 @@ impl CommandRegistry {
         Ok(())
     }
 
-    fn exit(_args: &[&str]) -> Result<(), String> {
+    fn exit(&self, _args: &[&str]) -> Result<(), String> {
         std::process::exit(0);
     }
 
-    fn print_current_directory(_args: &[&str]) -> Result<(), String> {
+    fn print_current_directory(&self, _args: &[&str]) -> Result<(), String> {
         let current_dir = env::current_dir()
             .map_err(|e| format!("pwd: {}", e))?;
         println!("{}", current_dir.display().to_string());
         Ok(())
     }
     
-    fn change_current_directory(args: &[&str]) -> Result<(), String> {
+    fn change_current_directory(&self, args: &[&str]) -> Result<(), String> {
         let path = args.get(0).unwrap_or(&"~");
         let path = if *path == "~" {
             std::path::PathBuf::from(env::var("HOME")
@@ -84,7 +90,7 @@ impl CommandRegistry {
         Ok(())
     }
     
-    fn list_files_basic(_args: &[&str]) -> Result<(), String> {
+    fn list_files_basic(&self, _args: &[&str]) -> Result<(), String> {
         let entries = fs::read_dir(".")
             .map_err(|e| format!("Failed to read directory: {}", e))?;
         
@@ -94,17 +100,10 @@ impl CommandRegistry {
             let name = path.file_name()
                 .unwrap_or_default()
                 .to_string_lossy();
-            let (color, description) = get_color_by_extension(&path);
-            // match extension {
-            //     std::borrow::Cow::Borrowed("rs") => {
-            //         color = String::from("\x1b[33m\x1b[0m");
-            //         color_start = &color[0..5];
-            //         color_end = &color[5..];
-            //         description = "(Rust)";
-            //     },
-            //     _ => {}
-            // }
-            
+            let (color, description) = match self.config.files_extension_highligthing {
+                true => get_color_by_extension(&path),
+                false => ("", "")
+            };
 
             println!("{}{}{} {}{}{}", color, name, RESET, GRAY, description, RESET);
         }
@@ -112,7 +111,7 @@ impl CommandRegistry {
         Ok(())
     }
     
-    fn clear(_args: &[&str]) -> Result<(), String> {
+    fn clear(&self, _args: &[&str]) -> Result<(), String> {
         print!("\x1bc");
         std::io::stdout().flush().unwrap();
         Ok(())

@@ -1,2 +1,2 @@
 pub mod executor;
-mod colors;
+pub mod colors;

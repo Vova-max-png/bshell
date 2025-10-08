@@ -1,13 +1,25 @@
-use std::io::{self, Write};
+use std::io::{self, Write, ErrorKind};
 use std::process::{Command, Stdio};
 use std::env;
 
 mod executor;
 use executor::executor::CommandRegistry;
+use executor::colors::*;
+
+mod config;
+use config::config::*;
 
 fn main() {
-    println!("Hello, world!");
-    let registry = CommandRegistry::new();
+    let config = Config::new().map_err(|e| {
+        println!("{}", e);
+        std::process::exit(-1);
+    });
+
+    if config.clone().unwrap().print_motd {
+        println!("Welcome to bshell!");
+    }
+
+    let registry = CommandRegistry::new(config.unwrap());
 
     loop {
         print_prompt();
@@ -18,13 +30,13 @@ fn main() {
         };
 
         if let Err(e) = registry.execute(&input) {
-            eprintln!("\x1b[31mError: {}\x1b[0m", e);
+            eprintln!("{}Error: {}{}", RED, e, RESET);
         }
     }
 }
 
 fn print_prompt() {
-    print!("bshell> {}> ", std::env::current_dir().unwrap().display());
+    print!("{}bshell {}{}> ", YELLOW, RESET, std::env::current_dir().unwrap().display());
     io::stdout().flush().unwrap();
 }
 
