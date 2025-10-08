@@ -36,7 +36,7 @@ fn main() {
 }
 
 fn print_prompt() {
-    print!("{}bshell {}{}> ", YELLOW, RESET, std::env::current_dir().unwrap().display());
+    print!("{}bsh {}{}> ", YELLOW, RESET, std::env::current_dir().unwrap().display());
     io::stdout().flush().unwrap();
 }
 

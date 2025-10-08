@@ -57,6 +57,7 @@ impl CommandRegistry {
     }
 
     fn exit(&self, _args: &[&str]) -> Result<(), String> {
+        println!("Bye!");
         std::process::exit(0);
     }
 
